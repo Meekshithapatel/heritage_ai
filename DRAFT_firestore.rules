@@ -1,0 +1,275 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'meekshipatel@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isExpert() {
+      return isAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/experts/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/experts/$(request.auth.uid)).data.active == true
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringList(arr, maxItems) {
+      return arr is list && arr.size() <= maxItems && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidTranslationMap(t) {
+      return t is map &&
+        t.keys().hasAll(['english', 'telugu', 'hindi']) &&
+        t.keys().hasOnly(['english', 'telugu', 'hindi', 'tamil', 'kannada', 'malayalam']) &&
+        isValidString(t.english, 0, 6000) &&
+        isValidString(t.telugu, 0, 6000) &&
+        isValidString(t.hindi, 0, 6000) &&
+        (!('tamil' in t) || isValidString(t.tamil, 0, 6000)) &&
+        (!('kannada' in t) || isValidString(t.kannada, 0, 6000)) &&
+        (!('malayalam' in t) || isValidString(t.malayalam, 0, 6000));
+    }
+
+    // 3. Entity Validators
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'preferredLanguage', 'totalAnalyzed', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'preferredLanguage', 'totalAnalyzed', 'createdAt', 'updatedAt']) &&
+        data.uid == userId &&
+        isValidId(data.uid) &&
+        isValidString(data.displayName, 1, 120) &&
+        (!('email' in data) || isValidString(data.email, 0, 200)) &&
+        data.preferredLanguage in ['en', 'te', 'hi', 'ta', 'kn', 'ml'] &&
+        data.totalAnalyzed is int &&
+        data.totalAnalyzed >= 0 &&
+        data.totalAnalyzed <= 1000000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExpertMembership(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'active', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'specialty', 'active', 'grantedBy', 'createdAt']) &&
+        data.uid == userId &&
+        isValidId(data.uid) &&
+        isValidString(data.displayName, 1, 120) &&
+        (!('specialty' in data) || isValidString(data.specialty, 0, 160)) &&
+        data.active is bool &&
+        isValidString(data.grantedBy, 1, 128) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidInscription(data, inscriptionId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'ownerName', 'title', 'detectedScript', 'scriptConfidence',
+          'possibleScripts', 'detectedLanguage', 'transcription', 'transliteration',
+          'translation', 'uncertainCharacters', 'historicalContext', 'possiblePeriod',
+          'possibleRegion', 'culturalSignificance', 'limitations', 'verificationStatus',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'ownerName', 'title', 'thumbnailUrl', 'detectedScript',
+          'scriptConfidence', 'possibleScripts', 'detectedLanguage', 'transcription',
+          'editedTranscription', 'transliteration', 'translation', 'uncertainCharacters',
+          'historicalContext', 'possiblePeriod', 'possibleRegion', 'culturalSignificance',
+          'limitations', 'verificationStatus', 'userNotes', 'expertNotes',
+          'expertReferences', 'verifiedByUid', 'verifiedByName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == inscriptionId &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        isValidString(data.ownerName, 1, 120) &&
+        isValidString(data.title, 1, 160) &&
+        (!('thumbnailUrl' in data) || isValidString(data.thumbnailUrl, 0, 120000)) &&
+        isValidString(data.detectedScript, 1, 100) &&
+        (data.scriptConfidence is int || data.scriptConfidence is float) &&
+        data.scriptConfidence >= 0 &&
+        data.scriptConfidence <= 100 &&
+        isValidStringList(data.possibleScripts, 6) &&
+        isValidString(data.detectedLanguage, 0, 100) &&
+        isValidString(data.transcription, 0, 8000) &&
+        (!('editedTranscription' in data) || isValidString(data.editedTranscription, 0, 8000)) &&
+        isValidString(data.transliteration, 0, 8000) &&
+        isValidTranslationMap(data.translation) &&
+        isValidStringList(data.uncertainCharacters, 40) &&
+        isValidString(data.historicalContext, 0, 6000) &&
+        isValidString(data.possiblePeriod, 0, 200) &&
+        isValidString(data.possibleRegion, 0, 200) &&
+        isValidString(data.culturalSignificance, 0, 4000) &&
+        isValidStringList(data.limitations, 15) &&
+        data.verificationStatus in ['AI Generated', 'Pending Expert Review', 'Expert Verified'] &&
+        (!('userNotes' in data) || isValidString(data.userNotes, 0, 3000)) &&
+        (!('expertNotes' in data) || isValidString(data.expertNotes, 0, 3000)) &&
+        (!('expertReferences' in data) || isValidStringList(data.expertReferences, 15)) &&
+        (!('verifiedByUid' in data) || isValidString(data.verifiedByUid, 0, 128)) &&
+        (!('verifiedByName' in data) || isValidString(data.verifiedByName, 0, 120)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFeedback(data, feedbackId) {
+      return data.keys().hasAll(['id', 'ownerId', 'category', 'rating', 'comment', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'inscriptionId', 'category', 'rating', 'comment', 'createdAt']) &&
+        data.id == feedbackId &&
+        isValidId(data.id) &&
+        isValidId(data.ownerId) &&
+        (!('inscriptionId' in data) || isValidString(data.inscriptionId, 0, 128)) &&
+        data.category in ['script', 'transcription', 'translation', 'history', 'general'] &&
+        data.rating is int &&
+        data.rating >= 1 &&
+        data.rating <= 5 &&
+        isValidString(data.comment, 3, 1500) &&
+        data.createdAt is timestamp;
+    }
+
+    // 4. Collection Rules
+
+    // Admins registry
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(userId) && isBootstrappedAdmin();
+    }
+
+    // Experts directory (Publicly readable status by signed-in users for attribution, admin-managed)
+    match /experts/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isAdmin() && isValidExpertMembership(incoming(), userId) && incoming().createdAt == request.time;
+      allow update: if isValidId(userId) && isAdmin() && isValidExpertMembership(incoming(), userId) && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Private User Profiles (Strict PII Isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isVerifiedUser() &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguage', 'totalAnalyzed', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // Inscription Analyses & Expert Verification
+    match /inscriptions/{inscriptionId} {
+      allow get: if isValidId(inscriptionId) && isSignedIn() && (
+        existing().ownerId == request.auth.uid ||
+        existing().verificationStatus == 'Expert Verified' ||
+        isExpert()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.ownerId == request.auth.uid ||
+        resource.data.verificationStatus == 'Expert Verified' ||
+        isExpert()
+      );
+      allow create: if isValidId(inscriptionId) &&
+        isVerifiedUser() &&
+        isValidInscription(incoming(), inscriptionId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().verificationStatus == 'AI Generated' &&
+        !('expertNotes' in incoming()) &&
+        !('expertReferences' in incoming()) &&
+        !('verifiedByUid' in incoming()) &&
+        !('verifiedByName' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(inscriptionId) &&
+        isVerifiedUser() &&
+        isValidInscription(incoming(), inscriptionId) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action 1: Expert / Admin review and verification
+          (
+            isExpert() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'editedTranscription', 'translation', 'verificationStatus',
+              'expertNotes', 'expertReferences', 'verifiedByUid', 'verifiedByName', 'updatedAt'
+            ]) &&
+            (
+              incoming().verificationStatus != 'Expert Verified' ||
+              incoming().verifiedByUid == request.auth.uid
+            )
+          ) ||
+          // Action 2: Owner edits notes, title, transcription, or requests expert review (blocked once Expert Verified)
+          (
+            isOwner(existing().ownerId) &&
+            existing().verificationStatus != 'Expert Verified' &&
+            incoming().verificationStatus in ['AI Generated', 'Pending Expert Review'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'editedTranscription', 'translation', 'userNotes', 'verificationStatus', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(inscriptionId) && isSignedIn() && (
+        isOwner(existing().ownerId) || isAdmin()
+      );
+    }
+
+    // Feedback Submissions
+    match /feedback/{feedbackId} {
+      allow get: if isValidId(feedbackId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(feedbackId) &&
+        isVerifiedUser() &&
+        isValidFeedback(incoming(), feedbackId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(feedbackId) && isSignedIn() && (isOwner(existing().ownerId) || isAdmin());
+    }
+  }
+}

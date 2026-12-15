@@ -1,0 +1,6 @@
+{
+  "name": "Heritage AI",
+  "description": "Ancient Indian inscription recognition, epigraphic OCR, multilingual translation, and historical interpretation platform.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

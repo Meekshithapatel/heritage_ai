@@ -1,0 +1,285 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private researcher profile and UI preferences stored per authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "te", "hi", "ta", "kn", "ml"]
+        },
+        "totalAnalyzed": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "preferredLanguage", "totalAnalyzed", "createdAt", "updatedAt"]
+    },
+    "ExpertMembership": {
+      "title": "ExpertMembership",
+      "description": "Authorized epigraphy reviewer credentials managed exclusively by administrators.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "specialty": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "grantedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "active", "grantedBy", "createdAt"]
+    },
+    "InscriptionRecord": {
+      "title": "InscriptionRecord",
+      "description": "Analyzed ancient inscription record with preliminary AI extraction, translations, user edits, and expert verification status.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "maxLength": 120000
+        },
+        "detectedScript": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "scriptConfidence": {
+          "type": "number"
+        },
+        "possibleScripts": {
+          "type": "array",
+          "description": "Up to 6 candidate script predictions"
+        },
+        "detectedLanguage": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "transcription": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "editedTranscription": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "transliteration": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "translation": {
+          "type": "object",
+          "properties": {
+            "english": { "type": "string", "maxLength": 6000 },
+            "telugu": { "type": "string", "maxLength": 6000 },
+            "hindi": { "type": "string", "maxLength": 6000 },
+            "tamil": { "type": "string", "maxLength": 6000 },
+            "kannada": { "type": "string", "maxLength": 6000 },
+            "malayalam": { "type": "string", "maxLength": 6000 }
+          }
+        },
+        "uncertainCharacters": {
+          "type": "array",
+          "description": "Up to 40 uncertain characters or damaged segments"
+        },
+        "historicalContext": {
+          "type": "string",
+          "maxLength": 6000
+        },
+        "possiblePeriod": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "possibleRegion": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "culturalSignificance": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "limitations": {
+          "type": "array",
+          "description": "Up to 15 methodology or visibility limitations"
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["AI Generated", "Pending Expert Review", "Expert Verified"]
+        },
+        "userNotes": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "expertNotes": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "expertReferences": {
+          "type": "array",
+          "description": "Up to 15 archival or epigraphic references"
+        },
+        "verifiedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "verifiedByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "ownerName",
+        "title",
+        "detectedScript",
+        "scriptConfidence",
+        "possibleScripts",
+        "detectedLanguage",
+        "transcription",
+        "transliteration",
+        "translation",
+        "uncertainCharacters",
+        "historicalContext",
+        "possiblePeriod",
+        "possibleRegion",
+        "culturalSignificance",
+        "limitations",
+        "verificationStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FeedbackEntry": {
+      "title": "FeedbackEntry",
+      "description": "User feedback and accuracy reports on inscription analyses.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "inscriptionId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "category": {
+          "type": "string",
+          "enum": ["script", "transcription", "translation", "history", "general"]
+        },
+        "rating": {
+          "type": "integer"
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 1500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "category", "rating", "comment", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and analysis preference records, isolated per owner."
+    },
+    "/experts/{userId}": {
+      "schema": { "$ref": "#/entities/ExpertMembership" },
+      "description": "Authorized epigraphy expert reviewer directory managed by admins."
+    },
+    "/inscriptions/{inscriptionId}": {
+      "schema": { "$ref": "#/entities/InscriptionRecord" },
+      "description": "Saved inscription analyses, transcriptions, translations, and expert review status."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/FeedbackEntry" },
+      "description": "Researcher feedback submissions linked to inscription records."
+    }
+  }
+}
